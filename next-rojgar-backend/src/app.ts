@@ -1,10 +1,24 @@
 
 import express from "express";
+import cors from "cors";
+
+import adminRoutes from "./routes/admin.routes.js";
+import jobsRoutes from "./routes/jobs.routes.js";
+import admitCardsRoutes from "./routes/admit-cards.routes.js";
 
 export const app = express();
 
+app.use(
+  cors({
+    origin: "http://localhost:3000",
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  }),
+);
+
 app.use(express.json());
 
+// Health check
 app.get("/api/v1/health", (_req, res) => {
   res.status(200).json({
     success: true,
@@ -13,7 +27,16 @@ app.get("/api/v1/health", (_req, res) => {
   });
 });
 
-// Handle unknown routes.
+// Admin API routes
+app.use("/api/v1/admin", adminRoutes);
+
+// Jobs management routes
+app.use("/api/v1/admin/jobs", jobsRoutes);
+
+// Admit Cards management routes
+app.use("/api/v1/admin/admit-cards", admitCardsRoutes);
+
+// Handle unknown routes
 app.use((_req, res) => {
   res.status(404).json({
     success: false,
@@ -21,7 +44,7 @@ app.use((_req, res) => {
   });
 });
 
-// Centralized error handler.
+// Centralized error handler
 app.use(
   (
     err: Error,
