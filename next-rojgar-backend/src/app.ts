@@ -5,6 +5,7 @@ import cors from "cors";
 import adminRoutes from "./routes/admin.routes.js";
 import jobsRoutes from "./routes/jobs.routes.js";
 import admitCardsRoutes from "./routes/admit-cards.routes.js";
+import resultsRoutes from "./routes/results.routes.js";
 
 export const app = express();
 
@@ -35,6 +36,9 @@ app.use("/api/v1/admin/jobs", jobsRoutes);
 
 // Admit Cards management routes
 app.use("/api/v1/admin/admit-cards", admitCardsRoutes);
+
+// Results management routes
+app.use("/api/v1/admin/results", resultsRoutes);
 
 // Handle unknown routes
 app.use((_req, res) => {
