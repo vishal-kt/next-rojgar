@@ -1,4 +1,5 @@
 
+import "dotenv/config";
 import type { RequestHandler } from "express";
 import { createClient } from "@supabase/supabase-js";
 

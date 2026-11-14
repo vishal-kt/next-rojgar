@@ -1,91 +1,154 @@
-
 import { Router, type Request, type Response } from "express";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "../config/supabase.js";
 
 const router = Router();
 
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
-
-if (!supabaseUrl || !supabaseKey) {
-  throw new Error("Missing Supabase environment variables");
-}
-
-const supabase = createClient(supabaseUrl, supabaseKey, {
-  auth: {
-    persistSession: false,
-    autoRefreshToken: false,
-    detectSessionInUrl: false,
-  },
-});
-
 // GET /api/v1/answer-keys
-// Public: return published answer keys only.
-router.get("/", async (_req: Request, res: Response) => {
+// Public: return published answer keys with search and pagination.
+router.get("/", async (req: Request, res: Response) => {
   try {
-    const { data: answerKeys, error } = await supabase
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string, 10) || 12));
+    const offset = (page - 1) * limit;
+
+    let query = supabase
       .from("recruitment_updates")
       .select(
-        "id, recruitment_id, title, description, official_url, is_trending, published_at, created_at",
+        `
+        id,
+        recruitment_id,
+        update_type,
+        title,
+        description,
+        official_url,
+        status,
+        is_trending,
+        published_at,
+        created_at,
+        updated_at,
+        recruitment:recruitments (
+          id,
+          title,
+          slug,
+          organization,
+          department
+        )
+      `,
+        { count: "exact" },
       )
       .eq("update_type", "answer_key")
-      .eq("status", "published")
+      .eq("status", "published");
+
+    if (search) {
+      query = query.ilike("title", `%${search}%`);
+    }
+
+    query = query
       .order("published_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    const { data, count, error } = await query;
 
     if (error) {
+      if (error.code === "PGRST103") {
+        const match = (error.details || "").match(/only (\d+) rows/i);
+        const total = match && match[1] ? parseInt(match[1], 10) : 0;
+        return res.status(200).json({
+          success: true,
+          count: 0,
+          total,
+          page,
+          totalPages: Math.ceil(total / limit) || 1,
+          limit,
+          data: [],
+        });
+      }
       console.error("Public answer keys fetch error:", error.message);
-
       return res.status(500).json({
         success: false,
         message: "Failed to fetch answer keys",
       });
     }
 
-    const recruitmentIds = [
-      ...new Set((answerKeys ?? []).map((item) => item.recruitment_id)),
-    ];
+    const total = count ?? 0;
+    const totalPages = Math.ceil(total / limit) || 1;
 
-    let recruitmentMap = new Map<
-      string,
-      { id: string; title: string; organization: string | null }
-    >();
+    return res.status(200).json({
+      success: true,
+      count: data?.length ?? 0,
+      total,
+      page,
+      totalPages,
+      limit,
+      data: data ?? [],
+    });
+  } catch (error) {
+    console.error("Unexpected public answer keys error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+});
 
-    if (recruitmentIds.length > 0) {
-      const { data: recruitments, error: recruitmentError } = await supabase
-        .from("recruitments")
-        .select("id, title, organization")
-        .in("id", recruitmentIds);
+// GET /api/v1/answer-keys/:id
+// Public: single published answer key.
+router.get("/:id", async (req: Request, res: Response) => {
+  try {
+    const id = req.params.id;
 
-      if (recruitmentError) {
-        console.error(
-          "Public recruitment details fetch error:",
-          recruitmentError.message,
-        );
+    const { data, error } = await supabase
+      .from("recruitment_updates")
+      .select(
+        `
+        id,
+        recruitment_id,
+        update_type,
+        title,
+        description,
+        official_url,
+        status,
+        is_trending,
+        published_at,
+        created_at,
+        updated_at,
+        recruitment:recruitments (
+          id,
+          title,
+          slug,
+          organization,
+          department
+        )
+      `,
+      )
+      .eq("id", id)
+      .eq("update_type", "answer_key")
+      .eq("status", "published")
+      .maybeSingle();
 
-        return res.status(500).json({
-          success: false,
-          message: "Failed to fetch recruitment details",
-        });
-      }
-
-      recruitmentMap = new Map(
-        (recruitments ?? []).map((item) => [item.id, item]),
-      );
+    if (error) {
+      console.error("Public answer key details error:", error.message);
+      return res.status(500).json({
+        success: false,
+        message: "Failed to fetch answer key details",
+      });
     }
 
-    const data = (answerKeys ?? []).map((item) => ({
-      ...item,
-      recruitment: recruitmentMap.get(item.recruitment_id) ?? null,
-    }));
+    if (!data) {
+      return res.status(404).json({
+        success: false,
+        message: "Answer key not found",
+      });
+    }
 
     return res.status(200).json({
       success: true,
       data,
     });
   } catch (error) {
-    console.error("Unexpected public answer keys error:", error);
-
+    console.error("Unexpected public answer key details error:", error);
     return res.status(500).json({
       success: false,
       message: "Internal server error",
