@@ -6,6 +6,8 @@ import adminRoutes from "./routes/admin.routes.js";
 import jobsRoutes from "./routes/jobs.routes.js";
 import admitCardsRoutes from "./routes/admit-cards.routes.js";
 import resultsRoutes from "./routes/results.routes.js";
+import answerKeyRoutes from "./routes/answer-keys.routes.js";
+import publicAnswerKeysRoutes from "./routes/public-answer-keys.routes.js";
 
 export const app = express();
 
@@ -39,6 +41,12 @@ app.use("/api/v1/admin/admit-cards", admitCardsRoutes);
 
 // Results management routes
 app.use("/api/v1/admin/results", resultsRoutes);
+
+// Answer Keys management routes
+app.use("/api/v1/admin/answer-keys", answerKeyRoutes);
+
+// Public Answer Keys routes
+app.use("/api/v1/answer-keys", publicAnswerKeysRoutes);
 
 // Handle unknown routes
 app.use((_req, res) => {
