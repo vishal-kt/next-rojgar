@@ -2,6 +2,13 @@
 import { Router, type Request, type Response } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireAdmin } from "../middleware/auth.js";
+import {
+  createAnnouncementSchema,
+  formatZodError,
+  updateAnnouncementSchema,
+} from "../validators/admin.validators.js";
+
+const createAnswerKeySchema = createAnnouncementSchema({ requireStatus: true });
 
 const router = Router();
 
@@ -178,6 +185,12 @@ router.post("/", async (req: Request, res: Response) => {
     });
   }
 
+  const parsed = createAnswerKeySchema.safeParse(req.body ?? {});
+
+  if (!parsed.success) {
+    return res.status(400).json(formatZodError(parsed.error));
+  }
+
   const {
     recruitment_id,
     title,
@@ -185,60 +198,7 @@ router.post("/", async (req: Request, res: Response) => {
     official_url,
     status,
     is_trending,
-  } = req.body ?? {};
-
-  if (!isValidUUID(recruitment_id)) {
-    return res.status(400).json({
-      success: false,
-      message: "A valid recruitment ID is required",
-    });
-  }
-
-  if (typeof title !== "string" || !title.trim()) {
-    return res.status(400).json({
-      success: false,
-      message: "Answer key title is required",
-    });
-  }
-
-  if (!isValidStatus(status)) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid answer key status",
-    });
-  }
-
-  if (
-    description !== undefined &&
-    description !== null &&
-    typeof description !== "string"
-  ) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid description",
-    });
-  }
-
-  if (
-    official_url !== undefined &&
-    official_url !== null &&
-    typeof official_url !== "string"
-  ) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid official URL",
-    });
-  }
-
-  if (
-    is_trending !== undefined &&
-    typeof is_trending !== "boolean"
-  ) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid trending value",
-    });
-  }
+  } = parsed.data;
 
   // Verify that the recruitment exists.
   const { data: recruitment, error: recruitmentError } = await supabase
@@ -268,11 +228,11 @@ router.post("/", async (req: Request, res: Response) => {
   const payload = {
     recruitment_id,
     update_type: "answer_key",
-    title: title.trim(),
-    description: description?.trim() || null,
-    official_url: official_url?.trim() || null,
+    title,
+    description: description ?? null,
+    official_url: official_url ?? null,
     status,
-    is_trending: is_trending ?? false,
+    is_trending,
     created_by: adminUserId,
     published_at:
       status === "published" ? new Date().toISOString() : null,
@@ -323,6 +283,12 @@ router.patch("/:id", async (req: Request, res: Response) => {
     });
   }
 
+  const parsed = updateAnnouncementSchema.safeParse(req.body ?? {});
+
+  if (!parsed.success) {
+    return res.status(400).json(formatZodError(parsed.error));
+  }
+
   const {
     recruitment_id,
     title,
@@ -330,61 +296,19 @@ router.patch("/:id", async (req: Request, res: Response) => {
     official_url,
     status,
     is_trending,
-  } = req.body ?? {};
-
-  if (recruitment_id !== undefined && !isValidUUID(recruitment_id)) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid recruitment ID",
-    });
-  }
+  } = parsed.data;
 
   if (
-    title !== undefined &&
-    (typeof title !== "string" || !title.trim())
+    recruitment_id === undefined &&
+    title === undefined &&
+    description === undefined &&
+    official_url === undefined &&
+    status === undefined &&
+    is_trending === undefined
   ) {
     return res.status(400).json({
       success: false,
-      message: "Invalid answer key title",
-    });
-  }
-
-  if (status !== undefined && !isValidStatus(status)) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid answer key status",
-    });
-  }
-
-  if (
-    description !== undefined &&
-    description !== null &&
-    typeof description !== "string"
-  ) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid description",
-    });
-  }
-
-  if (
-    official_url !== undefined &&
-    official_url !== null &&
-    typeof official_url !== "string"
-  ) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid official URL",
-    });
-  }
-
-  if (
-    is_trending !== undefined &&
-    typeof is_trending !== "boolean"
-  ) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid trending value",
+      message: "No valid fields provided for update",
     });
   }
 
@@ -445,15 +369,15 @@ router.patch("/:id", async (req: Request, res: Response) => {
   }
 
   if (title !== undefined) {
-    updatePayload.title = title.trim();
+    updatePayload.title = title;
   }
 
   if (description !== undefined) {
-    updatePayload.description = description?.trim() || null;
+    updatePayload.description = description;
   }
 
   if (official_url !== undefined) {
-    updatePayload.official_url = official_url?.trim() || null;
+    updatePayload.official_url = official_url;
   }
 
   if (is_trending !== undefined) {

@@ -42,6 +42,7 @@ export default function ResultsPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -90,7 +91,7 @@ export default function ResultsPage() {
       active = false;
       clearTimeout(timer);
     };
-  }, [search, page]);
+  }, [search, page, retryCount]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -158,10 +159,12 @@ export default function ResultsPage() {
           <p className="text-base font-semibold text-red-900">Failed to load examination results</p>
           <p className="mt-1 text-sm text-red-700">{error}</p>
           <button
-            onClick={() => setPage(1)}
-            className="mt-4 inline-flex items-center rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-red-700"
+            type="button"
+            disabled={loading}
+            onClick={() => setRetryCount((c) => c + 1)}
+            className="mt-4 inline-flex items-center rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-red-700 disabled:opacity-50"
           >
-            Retry
+            {loading ? "Retrying..." : "Retry"}
           </button>
         </div>
       )}

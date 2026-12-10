@@ -1,7 +1,11 @@
 
-import { Router } from "express";
+import { Router, type Response } from "express";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireAdmin } from "../middleware/auth.js";
-import { supabase } from "../config/supabase.js";
+
+const getUserSupabase = (res: Response): SupabaseClient => {
+  return res.locals.supabase as SupabaseClient;
+};
 
 const router = Router();
 
@@ -17,8 +21,10 @@ router.get("/me", requireAdmin, (_req, res) => {
 // Get dashboard statistics
 router.get("/dashboard/stats", requireAdmin, async (_req, res) => {
   try {
+    const userSupabase = getUserSupabase(res);
+
     // Fetch total recruitments with status breakdown
-    const { data: recruitments, error: recruitmentsError } = await supabase
+    const { data: recruitments, error: recruitmentsError } = await userSupabase
       .from("recruitments")
       .select("status");
 
@@ -31,7 +37,7 @@ router.get("/dashboard/stats", requireAdmin, async (_req, res) => {
     }
 
     // Fetch recruitment updates with type and status breakdown
-    const { data: updates, error: updatesError } = await supabase
+    const { data: updates, error: updatesError } = await userSupabase
       .from("recruitment_updates")
       .select("update_type, status");
 

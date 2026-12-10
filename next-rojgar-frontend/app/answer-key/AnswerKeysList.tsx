@@ -41,6 +41,7 @@ export default function AnswerKeysList() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -88,7 +89,7 @@ export default function AnswerKeysList() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [retryCount]);
 
   const filteredAnswerKeys = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -132,9 +133,17 @@ export default function AnswerKeysList() {
     return (
       <div
         role="alert"
-        className="rounded-lg border border-red-200 bg-red-50 p-5 text-sm text-red-700"
+        className="rounded-lg border border-red-200 bg-red-50 p-6 text-center text-sm text-red-700"
       >
-        {error}
+        <p className="font-medium">{error}</p>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => setRetryCount((c) => c + 1)}
+          className="mt-4 inline-flex items-center rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-red-700 disabled:opacity-50"
+        >
+          {loading ? "Retrying..." : "Retry"}
+        </button>
       </div>
     );
   }

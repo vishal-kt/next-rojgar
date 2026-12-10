@@ -6,6 +6,13 @@ import {
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireAdmin } from "../middleware/auth.js";
+import {
+  ALLOWED_STATUSES,
+  createJobSchema,
+  formatZodError,
+  isValidUuid,
+  updateJobSchema,
+} from "../validators/admin.validators.js";
 
 const getUserSupabase = (res: Response): SupabaseClient => {
   return res.locals.supabase as SupabaseClient;
@@ -19,16 +26,9 @@ const getSingleParam = (
   return Array.isArray(value) ? value[0] : value;
 };
 
-const allowedStatuses = ["draft", "published", "archived"] as const;
-
 const isValidStatus = (value: unknown): boolean =>
   typeof value === "string" &&
-  allowedStatuses.includes(value as (typeof allowedStatuses)[number]);
-
-const isValidUuid = (value: string): boolean =>
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    value,
-  );
+  ALLOWED_STATUSES.includes(value as (typeof ALLOWED_STATUSES)[number]);
 
 // All Jobs routes require administrator authentication.
 router.use(requireAdmin);
@@ -76,71 +76,21 @@ const listJobs: RequestHandler = async (req, res, next) => {
 // Create a new recruitment.
 const createJob: RequestHandler = async (req, res, next) => {
   try {
-    const body = (req.body ?? {}) as Record<string, unknown>;
+    const parsed = createJobSchema.safeParse(req.body ?? {});
 
-    if (
-      typeof body.title !== "string" ||
-      !body.title.trim() ||
-      typeof body.slug !== "string" ||
-      !body.slug.trim()
-    ) {
-      res.status(400).json({
-        success: false,
-        message: "Job title and slug are required",
-      });
-      return;
-    }
-
-    if (body.status !== undefined && !isValidStatus(body.status)) {
-      res.status(400).json({
-        success: false,
-        message: "Invalid job status",
-      });
-      return;
-    }
-
-    if (
-      body.total_vacancies !== undefined &&
-      body.total_vacancies !== null &&
-      (!Number.isInteger(Number(body.total_vacancies)) ||
-        Number(body.total_vacancies) < 0)
-    ) {
-      res.status(400).json({
-        success: false,
-        message: "Total vacancies must be a non-negative integer",
-      });
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
       return;
     }
 
     const payload: Record<string, unknown> = {
-      title: body.title.trim(),
-      slug: body.slug.trim(),
-      status: body.status ?? "draft",
       created_by: res.locals.adminUserId,
     };
 
-    const optionalFields = [
-      "department",
-      "organization",
-      "description",
-      "qualification",
-      "application_start",
-      "application_end",
-      "official_notification_url",
-      "official_application_url",
-    ];
-
-    for (const field of optionalFields) {
-      if (body[field] !== undefined) {
-        payload[field] = body[field];
+    for (const [key, value] of Object.entries(parsed.data)) {
+      if (value !== undefined) {
+        payload[key] = value;
       }
-    }
-
-    if (body.total_vacancies !== undefined) {
-      payload.total_vacancies =
-        body.total_vacancies === null
-          ? null
-          : Number(body.total_vacancies);
     }
 
     const { data, error } = await getUserSupabase(res)
@@ -226,57 +176,19 @@ const updateJob: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    const body = (req.body ?? {}) as Record<string, unknown>;
+    const parsed = updateJobSchema.safeParse(req.body ?? {});
+
+    if (!parsed.success) {
+      res.status(400).json(formatZodError(parsed.error));
+      return;
+    }
+
     const payload: Record<string, unknown> = {};
 
-    const editableFields = [
-      "title",
-      "slug",
-      "department",
-      "organization",
-      "description",
-      "qualification",
-      "application_start",
-      "application_end",
-      "official_notification_url",
-      "official_application_url",
-    ];
-
-    for (const field of editableFields) {
-      if (body[field] !== undefined) {
-        payload[field] = body[field];
+    for (const [key, value] of Object.entries(parsed.data)) {
+      if (value !== undefined) {
+        payload[key] = value;
       }
-    }
-
-    if (body.status !== undefined) {
-      if (!isValidStatus(body.status)) {
-        res.status(400).json({
-          success: false,
-          message: "Invalid job status",
-        });
-        return;
-      }
-
-      payload.status = body.status;
-    }
-
-    if (body.total_vacancies !== undefined) {
-      if (
-        body.total_vacancies !== null &&
-        (!Number.isInteger(Number(body.total_vacancies)) ||
-          Number(body.total_vacancies) < 0)
-      ) {
-        res.status(400).json({
-          success: false,
-          message: "Total vacancies must be a non-negative integer",
-        });
-        return;
-      }
-
-      payload.total_vacancies =
-        body.total_vacancies === null
-          ? null
-          : Number(body.total_vacancies);
     }
 
     if (Object.keys(payload).length === 0) {

@@ -71,7 +71,8 @@ export default function AdminDashboard() {
       const { data: { session } } = await supabase.auth.getSession();
 
       if (!session?.access_token) {
-        throw new Error("No active session");
+        router.push("/admin/login");
+        return;
       }
 
       const response = await fetch(`${apiBaseUrl}/admin/dashboard/stats`, {

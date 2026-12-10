@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { supabase } from "../config/supabase.js";
+import { isValidUuid } from "../validators/admin.validators.js";
 
 const router = Router();
 
@@ -97,7 +98,14 @@ router.get("/", async (req: Request, res: Response) => {
 // Public: fetch single published admit card announcement.
 router.get("/:id", async (req: Request, res: Response) => {
   try {
-    const id = req.params.id;
+    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+
+    if (!isValidUuid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid admit card ID",
+      });
+    }
 
     const { data, error } = await supabase
       .from("recruitment_updates")

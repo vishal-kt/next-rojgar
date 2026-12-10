@@ -23,10 +23,18 @@ router.get("/", async (req: Request, res: Response) => {
       .eq("status", "published");
 
     if (search) {
-      // Search across title, organization, or department
-      query = query.or(
-        `title.ilike.%${search}%,organization.ilike.%${search}%,department.ilike.%${search}%`,
-      );
+      // Sanitize PostgREST filter syntax characters before interpolating into .or()
+      const sanitizedSearch = search
+        .replace(/[,.()]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      if (sanitizedSearch) {
+        // Search across title, organization, or department
+        query = query.or(
+          `title.ilike.%${sanitizedSearch}%,organization.ilike.%${sanitizedSearch}%,department.ilike.%${sanitizedSearch}%`,
+        );
+      }
     }
 
     if (department) {

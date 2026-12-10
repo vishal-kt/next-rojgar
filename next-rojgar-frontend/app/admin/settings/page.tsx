@@ -19,6 +19,7 @@ const navigation = [
 
 export default function AdminSettingsPage() {
   const router = useRouter();
+  const [authorized, setAuthorized] = useState(false);
   const [backendHealth, setBackendHealth] = useState<string>("Checking...");
   const [healthTimestamp, setHealthTimestamp] = useState<string>("");
   const [checking, setChecking] = useState(false);
@@ -43,8 +44,47 @@ export default function AdminSettingsPage() {
   }, []);
 
   useEffect(() => {
-    checkHealth();
-  }, [checkHealth]);
+    async function verifyAndLoad() {
+      const supabase = createClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        router.push("/admin/login");
+        return;
+      }
+
+      try {
+        const meRes = await fetch(`${getApiBaseUrl()}/admin/me`, {
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+          },
+        });
+
+        if (!meRes.ok) {
+          await supabase.auth.signOut();
+          router.push("/admin/login");
+          return;
+        }
+
+        setAuthorized(true);
+        await checkHealth();
+      } catch {
+        router.push("/admin/login");
+      }
+    }
+
+    verifyAndLoad();
+  }, [checkHealth, router]);
+
+  if (!authorized) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">
+        Verifying administrator session...
+      </div>
+    );
+  }
 
   async function handleLogout() {
     const supabase = createClient();

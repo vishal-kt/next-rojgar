@@ -1,8 +1,18 @@
+const rawSiteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : "http://localhost:3000");
+
+const siteUrl = rawSiteUrl.replace(/\/+$/, "");
+
 export const siteConfig = {
   name: "NextRojgar",
   description:
     "An independent India-focused portal for government recruitment notifications, admit cards, exam results, answer keys, syllabus, and candidate resources.",
-  url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+  url: siteUrl,
   tagline: "Your verified portal for government jobs and exam information",
   disclaimer:
     "NextRojgar is an independent information portal and is not affiliated with any government agency or recruiting board. All notifications, admit cards, results, and answer keys are curated directly from authorized government department releases. Candidates are strongly advised to verify all terms, eligibility, and dates with the respective official notifications.",

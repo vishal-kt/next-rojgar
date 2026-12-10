@@ -45,6 +45,8 @@ export default function JobDetailPage() {
   const [job, setJob] = useState<JobDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notFound, setNotFound] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     if (!slug) return;
@@ -55,11 +57,13 @@ export default function JobDetailPage() {
       try {
         setLoading(true);
         setError("");
+        setNotFound(false);
 
         const baseUrl = getApiBaseUrl();
         const res = await fetch(`${baseUrl}/jobs/${encodeURIComponent(slug)}`);
 
         if (res.status === 404) {
+          if (active) setNotFound(true);
           throw new Error("Job notification not found or has been archived.");
         }
 
@@ -93,7 +97,7 @@ export default function JobDetailPage() {
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, retryCount]);
 
   if (loading) {
     return (
@@ -121,6 +125,16 @@ export default function JobDetailPage() {
           The requested recruitment listing might have been archived or moved.
         </p>
         <div className="mt-6 flex justify-center gap-4">
+          {!notFound && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => setRetryCount((c) => c + 1)}
+              className="inline-flex items-center rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-700 disabled:opacity-50"
+            >
+              {loading ? "Retrying..." : "Retry"}
+            </button>
+          )}
           <Link
             href="/jobs"
             className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-700"

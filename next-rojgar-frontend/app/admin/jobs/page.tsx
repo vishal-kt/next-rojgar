@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { getApiBaseUrl } from "@/lib/api";
 
 type JobStatus = "draft" | "published" | "archived";
 
@@ -13,10 +14,14 @@ interface Job {
   slug: string;
   organization: string | null;
   department: string | null;
+  description?: string | null;
+  qualification?: string | null;
   total_vacancies: number | null;
   status: JobStatus;
   application_start: string | null;
   application_end: string | null;
+  official_notification_url?: string | null;
+  official_application_url?: string | null;
   created_at: string;
 }
 
@@ -73,9 +78,7 @@ export default function AdminJobsPage() {
     status: "draft" as JobStatus,
   });
 
-  const apiBaseUrl =
-    process.env.NEXT_PUBLIC_API_BASE_URL ||
-    "http://localhost:5000/api/v1";
+  const apiBaseUrl = getApiBaseUrl();
 
   const getToken = useCallback(async () => {
     const supabase = createClient();
@@ -173,16 +176,16 @@ export default function AdminJobsPage() {
       slug: job.slug,
       organization: job.organization || "",
       department: job.department || "",
-      description: "",
-      qualification: "",
+      description: job.description || "",
+      qualification: job.qualification || "",
       total_vacancies:
         job.total_vacancies === null
           ? ""
           : String(job.total_vacancies),
       application_start: job.application_start || "",
       application_end: job.application_end || "",
-      official_notification_url: "",
-      official_application_url: "",
+      official_notification_url: job.official_notification_url || "",
+      official_application_url: job.official_application_url || "",
       status: job.status,
     });
 

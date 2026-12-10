@@ -2,12 +2,15 @@
 import { Router, type Response } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireAdmin } from "../middleware/auth.js";
+import {
+  createAnnouncementSchema,
+  formatZodError,
+  isValidUuid,
+  updateAnnouncementSchema,
+} from "../validators/admin.validators.js";
 
 const router = Router();
-
-type Status = "draft" | "published" | "archived";
-
-const allowedStatuses: Status[] = ["draft", "published", "archived"];
+const createResultSchema = createAnnouncementSchema();
 
 const getUserSupabase = (res: Response): SupabaseClient => {
   return res.locals.supabase as SupabaseClient;
@@ -17,19 +20,6 @@ const getSingleParam = (
   value: string | string[] | undefined,
 ): string | undefined => {
   return Array.isArray(value) ? value[0] : value;
-};
-
-const isValidStatus = (value: unknown): value is Status => {
-  return (
-    typeof value === "string" &&
-    allowedStatuses.includes(value as Status)
-  );
-};
-
-const isValidUuid = (value: string): boolean => {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    value,
-  );
 };
 
 // All Results routes require administrator authentication.
@@ -48,9 +38,10 @@ router.get("/recruitments", async (_req, res) => {
       .order("created_at", { ascending: false });
 
     if (error) {
+      console.error("Error fetching recruitments:", error.message);
       return res.status(500).json({
         success: false,
-        message: error.message,
+        message: "Failed to fetch recruitments",
       });
     }
 
@@ -79,9 +70,10 @@ router.get("/", async (_req, res) => {
       .order("created_at", { ascending: false });
 
     if (error) {
+      console.error("Error fetching results:", error.message);
       return res.status(500).json({
         success: false,
-        message: error.message,
+        message: "Failed to fetch results",
       });
     }
 
@@ -102,6 +94,12 @@ router.get("/", async (_req, res) => {
 router.post("/", async (req, res) => {
   try {
     const supabase = getUserSupabase(res);
+    const parsed = createResultSchema.safeParse(req.body ?? {});
+
+    if (!parsed.success) {
+      return res.status(400).json(formatZodError(parsed.error));
+    }
+
     const {
       title,
       recruitment_id,
@@ -109,83 +107,19 @@ router.post("/", async (req, res) => {
       official_url,
       status,
       is_trending,
-    } = req.body ?? {};
-
-    if (typeof title !== "string" || !title.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Result title is required",
-      });
-    }
-
-    if (
-      typeof recruitment_id !== "string" ||
-      !isValidUuid(recruitment_id)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "A valid recruitment must be selected",
-      });
-    }
-
-    if (status !== undefined && !isValidStatus(status)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid status",
-      });
-    }
-
-    if (
-      is_trending !== undefined &&
-      typeof is_trending !== "boolean"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "is_trending must be true or false",
-      });
-    }
-
-    if (
-      description !== undefined &&
-      description !== null &&
-      typeof description !== "string"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Description must be text",
-      });
-    }
-
-    if (
-      official_url !== undefined &&
-      official_url !== null &&
-      typeof official_url !== "string"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Official URL must be text",
-      });
-    }
-
-    const selectedStatus: Status = status ?? "draft";
+    } = parsed.data;
 
     const payload = {
       recruitment_id,
       update_type: "result",
-      title: title.trim(),
-      description:
-        typeof description === "string" && description.trim()
-          ? description.trim()
-          : null,
-      official_url:
-        typeof official_url === "string" && official_url.trim()
-          ? official_url.trim()
-          : null,
-      status: selectedStatus,
-      is_trending: is_trending ?? false,
+      title,
+      description: description ?? null,
+      official_url: official_url ?? null,
+      status,
+      is_trending,
       created_by: res.locals.adminUserId,
       published_at:
-        selectedStatus === "published"
+        status === "published"
           ? new Date().toISOString()
           : null,
     };
@@ -197,9 +131,10 @@ router.post("/", async (req, res) => {
       .single();
 
     if (error) {
+      console.error("Error creating result:", error.message);
       return res.status(500).json({
         success: false,
-        message: error.message,
+        message: "Failed to create result",
       });
     }
 
@@ -239,9 +174,10 @@ router.get("/:id", async (req, res) => {
       .maybeSingle();
 
     if (error) {
+      console.error("Error fetching result:", error.message);
       return res.status(500).json({
         success: false,
-        message: error.message,
+        message: "Failed to fetch result",
       });
     }
 
@@ -278,98 +214,35 @@ router.patch("/:id", async (req, res) => {
     }
 
     const supabase = getUserSupabase(res);
-    const {
-      title,
-      recruitment_id,
-      description,
-      official_url,
-      status,
-      is_trending,
-    } = req.body ?? {};
+    const parsed = updateAnnouncementSchema.safeParse(req.body ?? {});
 
-    const payload: Record<string, unknown> = {
-      updated_at: new Date().toISOString(),
-    };
-
-    if (title !== undefined) {
-      if (typeof title !== "string" || !title.trim()) {
-        return res.status(400).json({
-          success: false,
-          message: "Title cannot be empty",
-        });
-      }
-      payload.title = title.trim();
+    if (!parsed.success) {
+      return res.status(400).json(formatZodError(parsed.error));
     }
 
-    if (recruitment_id !== undefined) {
-      if (
-        typeof recruitment_id !== "string" ||
-        !isValidUuid(recruitment_id)
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid recruitment ID",
-        });
+    const payload: Record<string, unknown> = {};
+
+    for (const [key, value] of Object.entries(parsed.data)) {
+      if (value !== undefined) {
+        payload[key] = value;
       }
-      payload.recruitment_id = recruitment_id;
     }
 
-    if (description !== undefined) {
-      if (
-        description !== null &&
-        typeof description !== "string"
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Description must be text",
-        });
-      }
-      payload.description =
-        typeof description === "string" && description.trim()
-          ? description.trim()
-          : null;
-    }
-
-    if (official_url !== undefined) {
-      if (
-        official_url !== null &&
-        typeof official_url !== "string"
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Official URL must be text",
-        });
-      }
-      payload.official_url =
-        typeof official_url === "string" && official_url.trim()
-          ? official_url.trim()
-          : null;
-    }
-
-    if (status !== undefined) {
-      if (!isValidStatus(status)) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid status",
-        });
-      }
-
-      payload.status = status;
+    if (parsed.data.status !== undefined) {
       payload.published_at =
-        status === "published"
+        parsed.data.status === "published"
           ? new Date().toISOString()
           : null;
     }
 
-    if (is_trending !== undefined) {
-      if (typeof is_trending !== "boolean") {
-        return res.status(400).json({
-          success: false,
-          message: "is_trending must be true or false",
-        });
-      }
-      payload.is_trending = is_trending;
+    if (Object.keys(payload).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No valid fields provided for update",
+      });
     }
+
+    payload.updated_at = new Date().toISOString();
 
     const { data, error } = await supabase
       .from("recruitment_updates")
@@ -380,9 +253,10 @@ router.patch("/:id", async (req, res) => {
       .maybeSingle();
 
     if (error) {
+      console.error("Error updating result:", error.message);
       return res.status(500).json({
         success: false,
-        message: error.message,
+        message: "Failed to update result",
       });
     }
 
@@ -433,9 +307,10 @@ router.delete("/:id", async (req, res) => {
       .maybeSingle();
 
     if (error) {
+      console.error("Error archiving result:", error.message);
       return res.status(500).json({
         success: false,
-        message: error.message,
+        message: "Failed to archive result",
       });
     }
 

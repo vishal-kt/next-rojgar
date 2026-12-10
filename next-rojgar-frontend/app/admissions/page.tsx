@@ -26,6 +26,7 @@ export default function AdmissionsPage() {
   const [admissions, setAdmissions] = useState<AdmissionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -61,7 +62,7 @@ export default function AdmissionsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [retryCount]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -91,6 +92,14 @@ export default function AdmissionsPage() {
         <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
           <p className="text-base font-semibold text-red-900">Failed to load admissions</p>
           <p className="mt-1 text-sm text-red-700">{error}</p>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => setRetryCount((c) => c + 1)}
+            className="mt-4 inline-flex items-center rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-red-700 disabled:opacity-50"
+          >
+            {loading ? "Retrying..." : "Retry"}
+          </button>
         </div>
       )}
 
