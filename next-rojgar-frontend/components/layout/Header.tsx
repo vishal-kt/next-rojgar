@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { siteConfig } from "@/config/site";
+import { NextRojgarLogo } from "@/components/ui/NextRojgarLogo";
 import { MobileMenuButton } from "./MobileMenu";
 
 export function Header() {
@@ -9,19 +10,9 @@ export function Header() {
         <Link
           href="/"
           aria-label="NextRojgar home"
-          className="flex items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
+          className="flex shrink-0 items-center rounded py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-2"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-950 text-sm font-bold text-white" aria-hidden="true">
-            NR
-          </span>
-          <span>
-            <span className="block text-lg font-bold leading-tight text-slate-950">
-              Next<span className="text-orange-600">Rojgar</span>
-            </span>
-            <span className="hidden text-[11px] leading-tight text-slate-500 sm:block">
-              Find your next step
-            </span>
-          </span>
+          <NextRojgarLogo variant="light" className="h-9 w-auto sm:h-10" />
         </Link>
 
         <nav className="hidden lg:block" aria-label="Main navigation">

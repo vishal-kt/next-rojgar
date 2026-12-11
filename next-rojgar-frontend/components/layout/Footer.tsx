@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { siteConfig } from "@/config/site";
+import { NextRojgarLogo } from "@/components/ui/NextRojgarLogo";
 
 export function Footer() {
   return (
@@ -8,10 +9,12 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {/* Brand */}
           <div className="sm:col-span-2 lg:col-span-1">
-            <Link href="/" className="inline-block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded">
-              <span className="text-xl font-bold text-white">
-                Next<span className="text-orange-400">Rojgar</span>
-              </span>
+            <Link
+              href="/"
+              aria-label="NextRojgar home"
+              className="inline-block rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+            >
+              <NextRojgarLogo variant="dark" className="h-10 w-auto" />
             </Link>
             <p className="mt-3 text-sm leading-relaxed text-gray-400">
               {siteConfig.description}
